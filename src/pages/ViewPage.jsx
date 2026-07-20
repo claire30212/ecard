@@ -17,6 +17,7 @@ import EditCardSettingsModal from '../components/EditCardSettingsModal'
 import LayoutPickerModal from '../components/LayoutPickerModal'
 import FloatingEffect from '../components/FloatingEffect'
 import { downloadCardAsPng } from '../lib/downloadCard'
+import { isIOSDevice } from '../lib/device'
 
 export default function ViewPage({ cardId, adminKeyFromUrl, recipientKeyFromUrl }) {
   const [card, setCard] = useState(null)
@@ -89,9 +90,9 @@ export default function ViewPage({ cardId, adminKeyFromUrl, recipientKeyFromUrl 
     return () => observer.disconnect()
   }, [card?.id, loading])
 
-  function showBanner(text) {
+  function showBanner(text, duration = 2500) {
     setBanner(text)
-    setTimeout(() => setBanner(''), 2500)
+    setTimeout(() => setBanner(''), duration)
   }
 
   function updateDecorations(updater) {
@@ -160,6 +161,12 @@ export default function ViewPage({ cardId, adminKeyFromUrl, recipientKeyFromUrl 
 
   async function handleDownloadCard() {
     if (downloading) return
+    // 手機瀏覽器（尤其 iOS）容易靜默擋下下載或跳出跟導覽相關的怪異行為，
+    // 與其一直想辦法繞過，不如直接不嘗試，改請使用者用電腦下載或截圖存證
+    if (isIOSDevice()) {
+      showBanner('手機瀏覽器可能無法直接下載，建議用電腦開啟此連結進行下載，或直接在手機上對這個畫面截圖保存', 5000)
+      return
+    }
     setDownloading(true)
     try {
       await downloadCardAsPng(pageRef.current, card.recipient_name)
