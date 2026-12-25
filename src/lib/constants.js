@@ -83,3 +83,6 @@ export const ILLUSTRATION_VARIANTS = {
 
 export const MAX_CONTENT_LENGTH = 300
 export const MAX_NAME_LENGTH = 20
+// 每張卡片的留言照片上限（封面另計）。資料庫也會擋，數字要和 migration-r14-step1.sql 一致
+export const MAX_MESSAGE_PHOTOS = 30
+export const PHOTOS_FULL_TEXT = '照片已滿，仍可留下文字祝福'

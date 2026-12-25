@@ -66,6 +66,11 @@ export async function deleteCard(cardId) {
   if (!data || data.length === 0) throw new Error('刪除失敗，請確認這張卡片是否為你本人建立')
 }
 
+// 資料庫因為照片已達上限而拒絕（可能是別人剛好先送出最後一張）
+export function isPhotoLimitError(err) {
+  return Boolean(err?.message?.includes('ecard_photo_limit'))
+}
+
 // 留言表只開放新增、不開放讀取，所以不能用 .select() 把剛新增的那一列讀回來。
 // id 和 layout_seed 由前端產生再寫入，畫面直接用同一份資料顯示，
 // 重新整理後排列位置才會一致

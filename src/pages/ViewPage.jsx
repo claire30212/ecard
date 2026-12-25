@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { fetchCard, verifyAdminKey, addMessage, editMessage, deleteMessage, editCardSettings } from '../lib/cards'
-import { getCategory, getStyle } from '../lib/constants'
+import { getCategory, getStyle, MAX_MESSAGE_PHOTOS } from '../lib/constants'
 import { getThemeColors, themeColorsToCssVars } from '../lib/colorThemes'
 import { isTapeSticker } from '../lib/stickers'
 import Cover from '../components/Cover'
@@ -211,6 +211,7 @@ export default function ViewPage({ cardId, adminKeyFromUrl, recipientKeyFromUrl 
   if (loading) return <div className="page-status">載入中...</div>
   if (notFound) return <div className="page-status">找不到這張卡片，請確認連結是否正確</div>
 
+  const photosFull = messages.filter((m) => m.photo_url).length >= MAX_MESSAGE_PHOTOS
   const category = getCategory(card.category)
   const style = getStyle(card.style)
   const themeColors = getThemeColors(card.color_theme, card.color_adjust)
@@ -314,13 +315,19 @@ export default function ViewPage({ cardId, adminKeyFromUrl, recipientKeyFromUrl 
       {banner && <div className="toast-banner">{banner}</div>}
 
       {showAddForm && (
-        <MessageForm cardId={cardId} onClose={() => setShowAddForm(false)} onSubmitted={handleAddSubmitted} />
+        <MessageForm
+          cardId={cardId}
+          photosFull={photosFull}
+          onClose={() => setShowAddForm(false)}
+          onSubmitted={handleAddSubmitted}
+        />
       )}
 
       {editingMessage && (
         <EditMessageModal
           message={editingMessage}
           cardId={cardId}
+          photosFull={photosFull}
           onClose={() => setEditingMessage(null)}
           onSubmitted={(payload) => handleEditSubmitted(editingMessage.id, payload)}
         />

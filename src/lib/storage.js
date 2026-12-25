@@ -26,7 +26,11 @@ export async function uploadPhoto(file, folder) {
     contentType: 'image/jpeg',
     cacheControl: '31536000',
   })
-  if (error) throw new PhotoUploadError('照片上傳失敗，請再試一次')
+  if (error) {
+    // 403 是上傳規則擋下的（張數、次數或總容量已達上限），重試也沒有用
+    const blocked = String(error.statusCode ?? error.status) === '403' || /row-level security/.test(error.message)
+    throw new PhotoUploadError(blocked ? '目前無法上傳照片（可能已達上限），請稍後再試或先不放照片' : '照片上傳失敗，請再試一次')
+  }
   const { data } = supabase.storage.from(BUCKET).getPublicUrl(path)
   return data.publicUrl
 }

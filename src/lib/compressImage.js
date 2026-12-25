@@ -1,5 +1,8 @@
 const MAX_EDGE = 1200
-const QUALITY = 0.8
+// 正常用 0.8；少數細節很多的照片壓完仍超過上限時，才依序改用較低的品質
+const QUALITIES = [0.8, 0.6, 0.4]
+// 要和 ecard-photos 的單檔上限（migration-r14-step2.sql）一致
+const MAX_BYTES = 1024 * 1024
 // 部分瀏覽器對不支援的照片格式（例如手機拍的 HEIC）既不會觸發 onload 也不會觸發
 // onerror，畫面會卡在「送出中」卻永遠不會結束，使用者感覺像完全沒反應。
 // 加上逾時保護，確保一定會 resolve 或 reject，不會無限卡住。
@@ -44,15 +47,20 @@ export function compressImage(file) {
       ctx.fillStyle = '#ffffff'
       ctx.fillRect(0, 0, width, height)
       ctx.drawImage(img, 0, 0, width, height)
-      canvas.toBlob(
-        (blob) => {
-          URL.revokeObjectURL(url)
-          if (!blob) reject(new Error('圖片壓縮失敗'))
-          else resolve(blob)
-        },
-        'image/jpeg',
-        QUALITY
-      )
+      URL.revokeObjectURL(url)
+      const encode = ([quality, ...rest]) => {
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) reject(new Error('圖片壓縮失敗'))
+            else if (blob.size <= MAX_BYTES) resolve(blob)
+            else if (rest.length > 0) encode(rest)
+            else reject(new Error('這張照片檔案太大，請換一張試試看'))
+          },
+          'image/jpeg',
+          quality
+        )
+      }
+      encode(QUALITIES)
     }
     img.onerror = () => {
       if (settled) return

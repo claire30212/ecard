@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import Modal from './Modal'
 import { uploadPhoto, PhotoUploadError } from '../lib/storage'
-import { MAX_CONTENT_LENGTH } from '../lib/constants'
+import { isPhotoLimitError } from '../lib/cards'
+import { MAX_CONTENT_LENGTH, PHOTOS_FULL_TEXT } from '../lib/constants'
 
-export default function EditMessageModal({ message, cardId, onClose, onSubmitted }) {
+export default function EditMessageModal({ message, cardId, photosFull, onClose, onSubmitted }) {
   const [content, setContent] = useState(message.content || '')
   const [keepPhoto, setKeepPhoto] = useState(Boolean(message.photo_url))
   const [newPhotoFile, setNewPhotoFile] = useState(null)
@@ -19,6 +20,8 @@ export default function EditMessageModal({ message, cardId, onClose, onSubmitted
     setKeepPhoto(true)
   }
 
+  // 原本就有照片的留言可以照常更換，張數不會增加
+  const noMorePhotos = photosFull && !message.photo_url
   const trimmedContent = content.trim()
   const canSubmit = (trimmedContent || newPhotoFile || (keepPhoto && message.photo_url)) && !submitting
 
@@ -40,7 +43,8 @@ export default function EditMessageModal({ message, cardId, onClose, onSubmitted
         setSubmitting(false)
       }
     } catch (err) {
-      setError(err instanceof PhotoUploadError ? err.message : '更新失敗，請稍後再試一次')
+      if (isPhotoLimitError(err)) setError(PHOTOS_FULL_TEXT)
+      else setError(err instanceof PhotoUploadError ? err.message : '更新失敗，請稍後再試一次')
       setSubmitting(false)
     }
   }
@@ -76,7 +80,11 @@ export default function EditMessageModal({ message, cardId, onClose, onSubmitted
 
         <label className="field">
           <span className="field__label">{keepPhoto ? '換一張照片（選填）' : '重新附上照片（選填）'}</span>
-          <input type="file" accept="image/*" onChange={handlePhotoChange} disabled={submitting} />
+          {noMorePhotos ? (
+            <span role="status">{PHOTOS_FULL_TEXT}</span>
+          ) : (
+            <input type="file" accept="image/*" onChange={handlePhotoChange} disabled={submitting} />
+          )}
         </label>
 
         {error && <p className="field__error">{error}</p>}

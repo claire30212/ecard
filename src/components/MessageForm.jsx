@@ -2,9 +2,10 @@ import { useState } from 'react'
 import Modal from './Modal'
 import StickerPicker from './StickerPicker'
 import { uploadPhoto, PhotoUploadError } from '../lib/storage'
-import { MAX_CONTENT_LENGTH, MAX_NAME_LENGTH } from '../lib/constants'
+import { isPhotoLimitError } from '../lib/cards'
+import { MAX_CONTENT_LENGTH, MAX_NAME_LENGTH, PHOTOS_FULL_TEXT } from '../lib/constants'
 
-export default function MessageForm({ cardId, onClose, onSubmitted }) {
+export default function MessageForm({ cardId, photosFull, onClose, onSubmitted }) {
   const [authorName, setAuthorName] = useState('')
   const [content, setContent] = useState('')
   const [photoFile, setPhotoFile] = useState(null)
@@ -13,6 +14,8 @@ export default function MessageForm({ cardId, onClose, onSubmitted }) {
   const [stickerColor, setStickerColor] = useState('#c9a97e')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [limitReached, setLimitReached] = useState(false)
+  const noMorePhotos = photosFull || limitReached
 
   function handlePhotoChange(e) {
     const file = e.target.files?.[0]
@@ -48,7 +51,15 @@ export default function MessageForm({ cardId, onClose, onSubmitted }) {
         stickerColor: stickerId ? stickerColor : null,
       })
     } catch (err) {
-      setError(err instanceof PhotoUploadError ? err.message : '送出失敗，請稍後再試一次')
+      if (isPhotoLimitError(err)) {
+        // 填寫期間照片剛好滿了：拿掉照片、保留文字，讓使用者可以直接再送出
+        setLimitReached(true)
+        setPhotoFile(null)
+        setPhotoPreview(null)
+        setError('')
+      } else {
+        setError(err instanceof PhotoUploadError ? err.message : '送出失敗，請稍後再試一次')
+      }
       setSubmitting(false)
     }
   }
@@ -82,7 +93,11 @@ export default function MessageForm({ cardId, onClose, onSubmitted }) {
 
         <label className="field">
           <span className="field__label">附上照片（選填）</span>
-          <input type="file" accept="image/*" onChange={handlePhotoChange} disabled={submitting} />
+          {noMorePhotos ? (
+            <span role="status">{PHOTOS_FULL_TEXT}</span>
+          ) : (
+            <input type="file" accept="image/*" onChange={handlePhotoChange} disabled={submitting} />
+          )}
         </label>
 
         {photoPreview && (
