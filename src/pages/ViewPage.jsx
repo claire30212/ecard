@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { fetchCard, verifyAdminKey, fetchMessages, addMessage, editMessage, deleteMessage, editCardSettings } from '../lib/cards'
+import { fetchCard, verifyAdminKey, addMessage, editMessage, deleteMessage, editCardSettings } from '../lib/cards'
 import { getCategory, getStyle } from '../lib/constants'
 import { getThemeColors, themeColorsToCssVars } from '../lib/colorThemes'
 import { isTapeSticker } from '../lib/stickers'
@@ -25,6 +25,7 @@ export default function ViewPage({ cardId, adminKeyFromUrl, recipientKeyFromUrl 
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [isRecipient, setIsRecipient] = useState(false)
   const [showAddForm, setShowAddForm] = useState(false)
   const [editingMessage, setEditingMessage] = useState(null)
   const [deletingMessage, setDeletingMessage] = useState(null)
@@ -44,18 +45,16 @@ export default function ViewPage({ cardId, adminKeyFromUrl, recipientKeyFromUrl 
     let cancelled = false
     async function load() {
       try {
-        const cardData = await fetchCard(cardId)
+        const result = await fetchCard({ cardId, recipientKey: recipientKeyFromUrl })
         if (cancelled) return
-        if (!cardData) {
+        if (!result) {
           setNotFound(true)
           setLoading(false)
           return
         }
-        setCard(cardData)
-
-        const msgs = await fetchMessages(cardId)
-        if (cancelled) return
-        setMessages(msgs)
+        setCard(result.card)
+        setMessages(result.messages)
+        setIsRecipient(result.isRecipient)
 
         if (adminKeyFromUrl) {
           const verified = await verifyAdminKey({ cardId, adminKey: adminKeyFromUrl })
@@ -72,12 +71,12 @@ export default function ViewPage({ cardId, adminKeyFromUrl, recipientKeyFromUrl 
     return () => {
       cancelled = true
     }
-  }, [cardId, adminKeyFromUrl])
+  }, [cardId, adminKeyFromUrl, recipientKeyFromUrl])
 
   // 訪客連結的「新增留言」只在留言拼貼牆捲動範圍內才出現，不佔用封面
   // （R11 規格），用 IntersectionObserver 偵測留言牆區塊是否進入畫面。
   // 依賴要包含 loading：card 這個 state 在 fetchCard 那個 async function
-  // 裡是先 setCard 才 setLoading(false)（中間還有 await fetchMessages），
+  // 裡是先 setCard 才 setLoading(false)（管理連結中間還有 await verifyAdminKey），
   // 如果只依賴 card?.id，這個 effect 會在 loading 還是 true、頁面還顯示
   // 「載入中」、wallSectionRef 還沒接到真正 DOM 節點的那次 render 就先跑掉，
   // 之後 loading 變 false、MessageWall 真的掛載時，依賴沒變化就不會重新跑，
@@ -217,10 +216,10 @@ export default function ViewPage({ cardId, adminKeyFromUrl, recipientKeyFromUrl 
   const style = getStyle(card.style)
   const themeColors = getThemeColors(card.color_theme, card.color_adjust)
   const themeVars = themeColorsToCssVars(themeColors)
-  // 收件人專屬連結：網址帶的 recipient 參數要跟卡片的 recipient_key 相符，
+  // 收件人專屬連結：網址帶的 recipient 參數由資料庫函式比對，相符
   // 才進入「收件人模式」（不顯示新增留言，改顯示下載存檔）。管理連結優先，
   // 避免建立者自己拿著兩種參數開卡時 UI 互相打架
-  const isRecipientMode = !isAdmin && Boolean(recipientKeyFromUrl) && card.recipient_key === recipientKeyFromUrl
+  const isRecipientMode = !isAdmin && isRecipient
   // 訪客連結的新增留言只在留言牆捲動進畫面時才出現；管理者跟收件人模式
   // 不受這個限制影響（管理者維持原本一律看得到，收件人模式本來就不顯示）。
   // decorationMode 底下維持原本行為：一律不顯示，避免跟下方的裝飾工具列打架

@@ -1,17 +1,17 @@
 import { supabase } from './supabase'
 
-// 訪客／留言頁一律查詢 ecard_cards_public 視圖，不含 admin_key、creator_id，
-// 避免一般查詢就能撈出管理金鑰（原表已收緊為僅本人可讀）
-export async function fetchCard(cardId) {
-  const { data, error } = await supabase
-    .from('ecard_cards_public')
-    .select(
-      'id, category, style, recipient_name, cover_photo_url, blessing_message, show_blessing, creator_signature, show_signature, created_at, color_theme, color_adjust, decorations, layout_style, recipient_key'
-    )
-    .eq('id', cardId)
-    .maybeSingle()
+// 三種連結（訪客／收件人／管理）開卡都走這支函式：一定要有卡片 id 才讀得到
+// 那一張卡片跟它的留言，不再直接查詢視圖或留言表。收件人金鑰在資料庫裡比對，
+// 只回傳 view_mode（guest／recipient），前端拿不到 recipient_key 原始值。
+// 找不到卡片時回傳 null
+export async function fetchCard({ cardId, recipientKey }) {
+  const { data, error } = await supabase.rpc('get_ecard', {
+    p_card_id: cardId,
+    p_recipient_key: recipientKey || null,
+  })
   if (error) throw error
-  return data
+  if (!data) return null
+  return { card: data.card, messages: data.messages, isRecipient: data.view_mode === 'recipient' }
 }
 
 // 管理連結驗證改走 SECURITY DEFINER 函式比對 admin_key，比對成功才回傳卡片資料，
@@ -34,18 +34,20 @@ export async function createCard(payload) {
   return data
 }
 
-// 「我的卡片」列表：RLS 已限定只能查到 creator_id = auth.uid() 的卡片，
-// 用 PostgREST embed 一併帶出各卡片的留言數
+// 「我的卡片」列表：RLS 已限定只能查到 creator_id = auth.uid() 的卡片。
+// 留言表不開放直接讀取，留言數另外用函式取得（函式只會算登入者自己的卡片）
 export async function fetchMyCards() {
-  const { data, error } = await supabase
-    .from('ecard_cards')
-    .select('id, category, style, recipient_name, admin_key, recipient_key, created_at, ecard_messages(count)')
-    .order('created_at', { ascending: false })
-  if (error) throw error
-  return (data || []).map((row) => ({
-    ...row,
-    messageCount: row.ecard_messages?.[0]?.count ?? 0,
-  }))
+  const [cardsResult, countsResult] = await Promise.all([
+    supabase
+      .from('ecard_cards')
+      .select('id, category, style, recipient_name, admin_key, recipient_key, created_at')
+      .order('created_at', { ascending: false }),
+    supabase.rpc('get_my_ecard_message_counts'),
+  ])
+  if (cardsResult.error) throw cardsResult.error
+  if (countsResult.error) throw countsResult.error
+  const counts = new Map(countsResult.data.map((row) => [row.card_id, row.message_count]))
+  return cardsResult.data.map((row) => ({ ...row, messageCount: counts.get(row.id) ?? 0 }))
 }
 
 // 「我的卡片」列表用登入身份刪除自己的卡片：RLS 直接用 auth.uid() = creator_id
@@ -60,31 +62,24 @@ export async function deleteCard(cardId) {
   if (!data || data.length === 0) throw new Error('刪除失敗，請確認這張卡片是否為你本人建立')
 }
 
-export async function fetchMessages(cardId) {
-  const { data, error } = await supabase
-    .from('ecard_messages')
-    .select('id, card_id, author_name, content, photo_url, layout_seed, created_at, updated_at, sticker_id, sticker_color')
-    .eq('card_id', cardId)
-    .order('created_at', { ascending: true })
-  if (error) throw error
-  return data
-}
-
+// 留言表只開放新增、不開放讀取，所以不能用 .select() 把剛新增的那一列讀回來。
+// id 和 layout_seed 由前端產生再寫入，畫面直接用同一份資料顯示，
+// 重新整理後排列位置才會一致
 export async function addMessage({ cardId, authorName, content, photoUrl, stickerId, stickerColor }) {
-  const { data, error } = await supabase
-    .from('ecard_messages')
-    .insert({
-      card_id: cardId,
-      author_name: authorName,
-      content,
-      photo_url: photoUrl,
-      sticker_id: stickerId || null,
-      sticker_color: stickerId ? stickerColor || null : null,
-    })
-    .select('id, card_id, author_name, content, photo_url, layout_seed, created_at, updated_at, sticker_id, sticker_color')
-    .single()
+  const now = new Date().toISOString()
+  const row = {
+    id: crypto.randomUUID(),
+    card_id: cardId,
+    author_name: authorName,
+    content,
+    photo_url: photoUrl,
+    layout_seed: Math.random(),
+    sticker_id: stickerId || null,
+    sticker_color: stickerId ? stickerColor || null : null,
+  }
+  const { error } = await supabase.from('ecard_messages').insert(row)
   if (error) throw error
-  return data
+  return { ...row, created_at: now, updated_at: now }
 }
 
 // 管理模式「裝飾卡片」／「編輯卡片設定」都走這支 SECURITY DEFINER 函式，
