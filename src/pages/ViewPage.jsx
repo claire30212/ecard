@@ -142,7 +142,6 @@ export default function ViewPage({ cardId, adminKeyFromUrl, recipientKeyFromUrl 
         cardId: card.id,
         adminKey: adminKeyFromUrl,
         style: card.style,
-        coverPhotoUrl: card.cover_photo_url,
         blessingMessage: card.blessing_message,
         showBlessing: card.show_blessing,
         creatorSignature: card.creator_signature,
@@ -188,7 +187,7 @@ export default function ViewPage({ cardId, adminKeyFromUrl, recipientKeyFromUrl 
   async function handleEditSubmitted(messageId, { content, photoUrl }) {
     const ok = await editMessage({ messageId, adminKey: adminKeyFromUrl, content, photoUrl })
     if (ok) {
-      setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, content, photo_url: photoUrl, updated_at: new Date().toISOString() } : m)))
+      setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, content, photo_url: photoUrl === undefined ? m.photo_url : photoUrl, updated_at: new Date().toISOString() } : m)))
       setEditingMessage(null)
     }
     return ok

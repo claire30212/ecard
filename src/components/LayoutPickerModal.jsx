@@ -17,7 +17,6 @@ export default function LayoutPickerModal({ card, adminKey, onClose, onSaved }) 
         cardId: card.id,
         adminKey,
         style: card.style,
-        coverPhotoUrl: card.cover_photo_url,
         blessingMessage: card.blessing_message,
         showBlessing: card.show_blessing,
         creatorSignature: card.creator_signature,

@@ -33,7 +33,8 @@ export default function EditMessageModal({ message, cardId, onClose, onSubmitted
     try {
       let photoUrl = keepPhoto ? message.photo_url : null
       if (newPhotoFile) photoUrl = await uploadPhoto(newPhotoFile, cardId)
-      const ok = await onSubmitted({ content: trimmedContent || null, photoUrl })
+      const photoChanged = photoUrl !== (message.photo_url || null)
+      const ok = await onSubmitted({ content: trimmedContent || null, photoUrl: photoChanged ? photoUrl : undefined })
       if (!ok) {
         setError('更新失敗，請重新整理頁面後再試')
         setSubmitting(false)

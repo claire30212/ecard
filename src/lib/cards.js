@@ -1,5 +1,9 @@
 import { supabase } from './supabase'
 
+// 照片欄位送這個值，資料庫函式會維持原本的照片（見 migration-r13-step1.sql）。
+// 換掉或刪掉的照片檔案由資料庫自動通知伺服器清除，前端不用處理
+const KEEP_PHOTO = '__keep__'
+
 // 三種連結（訪客／收件人／管理）開卡都走這支函式：一定要有卡片 id 才讀得到
 // 那一張卡片跟它的留言，不再直接查詢視圖或留言表。收件人金鑰在資料庫裡比對，
 // 只回傳 view_mode（guest／recipient），前端拿不到 recipient_key 原始值。
@@ -83,7 +87,8 @@ export async function addMessage({ cardId, authorName, content, photoUrl, sticke
 }
 
 // 管理模式「裝飾卡片」／「編輯卡片設定」都走這支 SECURITY DEFINER 函式，
-// 兩個 Modal 各自只改自己負責的欄位，其餘欄位用卡片目前的值原樣帶入送出
+// 兩個 Modal 各自只改自己負責的欄位，其餘欄位用卡片目前的值原樣帶入送出。
+// 封面例外：沒有更換就不要傳 coverPhotoUrl，避免舊分頁把已刪除的照片網址寫回去
 export async function editCardSettings({
   cardId,
   adminKey,
@@ -102,7 +107,7 @@ export async function editCardSettings({
     p_card_id: cardId,
     p_admin_key: adminKey,
     p_style: style,
-    p_cover_photo_url: coverPhotoUrl,
+    p_cover_photo_url: coverPhotoUrl === undefined ? KEEP_PHOTO : coverPhotoUrl,
     p_blessing_message: blessingMessage,
     p_show_blessing: showBlessing,
     p_creator_signature: creatorSignature,
@@ -116,12 +121,13 @@ export async function editCardSettings({
   return data === true
 }
 
+// photoUrl 不傳代表照片維持不變，null 代表移除照片
 export async function editMessage({ messageId, adminKey, content, photoUrl }) {
   const { data, error } = await supabase.rpc('edit_message', {
     p_message_id: messageId,
     p_admin_key: adminKey,
     p_content: content,
-    p_photo_url: photoUrl,
+    p_photo_url: photoUrl === undefined ? KEEP_PHOTO : photoUrl,
   })
   if (error) throw error
   return data === true

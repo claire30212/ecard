@@ -47,12 +47,13 @@ export default function EditCardSettingsModal({ card, categoryId, adminKey, onCl
       } else if (coverMode === 'illustration') {
         coverPhotoUrl = makeIllustrationRef(categoryId, illustrationVariant)
       }
+      const coverChanged = coverPhotoUrl !== (card.cover_photo_url || null)
 
       const ok = await editCardSettings({
         cardId: card.id,
         adminKey,
         style,
-        coverPhotoUrl,
+        coverPhotoUrl: coverChanged ? coverPhotoUrl : undefined,
         blessingMessage: blessingMessage.trim() || null,
         showBlessing,
         creatorSignature: creatorSignature.trim() || null,
