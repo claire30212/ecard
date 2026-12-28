@@ -38,6 +38,13 @@ export async function createCard(payload) {
   return data
 }
 
+// 資料庫因為建卡數量已達上限而拒絕時，回傳可以直接顯示的說明；其他錯誤回傳 null
+export function cardLimitText(err) {
+  if (err?.message?.includes('ecard_card_limit_account')) return '你在 24 小時內已經建立 10 張卡片，達到上限了，請明天再試'
+  if (err?.message?.includes('ecard_card_limit_site')) return '今天建立卡片的人太多，已達全站上限，請明天再試'
+  return null
+}
+
 // 「我的卡片」列表：RLS 已限定只能查到 creator_id = auth.uid() 的卡片。
 // 留言表不開放直接讀取，留言數另外用函式取得（函式只會算登入者自己的卡片）
 export async function fetchMyCards() {

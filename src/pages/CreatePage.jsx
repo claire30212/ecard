@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { CATEGORIES, STYLES, ILLUSTRATION_VARIANTS, makeIllustrationRef, MAX_NAME_LENGTH, MAX_CONTENT_LENGTH } from '../lib/constants'
 import { COLOR_THEMES, CATEGORY_DEFAULT_THEME, getThemeColors, themeColorsToCssVars } from '../lib/colorThemes'
-import { createCard } from '../lib/cards'
+import { createCard, cardLimitText } from '../lib/cards'
 import { uploadPhoto, PhotoUploadError } from '../lib/storage'
 import { buildCardLink, buildRecipientLink, buildMyCardsLink } from '../lib/links'
 import { useAuth } from '../context/AuthContext'
@@ -84,7 +84,7 @@ export default function CreatePage({ onViewCard }) {
       setResult({ id: cardId, adminKey: admin_key, recipientKey: recipient_key })
       setStep(4)
     } catch (err) {
-      setError(err instanceof PhotoUploadError ? err.message : '建立卡片失敗，請確認網路連線後再試一次')
+      setError(err instanceof PhotoUploadError ? err.message : cardLimitText(err) || '建立卡片失敗，請確認網路連線後再試一次')
     } finally {
       setSubmitting(false)
     }

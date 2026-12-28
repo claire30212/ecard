@@ -49,7 +49,9 @@ export default function LoginPage({ title = '登入帳號', subtitle = '建立�
         await signInWithPassword(trimmedEmail, password)
       }
     } catch (err) {
-      if (mode === 'register') {
+      if (err.code === 'signup_disabled') {
+        setError('目前暫停開放註冊，已經有帳號的人可以直接登入')
+      } else if (mode === 'register') {
         setError(err.message?.includes('already registered') ? '這個 Email 已經註冊過了，請改用登入' : '註冊失敗，請確認資料後再試一次')
       } else {
         setError('登入失敗，請確認 Email 與密碼是否正確')
